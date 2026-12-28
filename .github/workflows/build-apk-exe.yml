@@ -1,0 +1,118 @@
+name: Build Android APK & Windows Setup Installer
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    name: Build Android APK (Capacitor)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Add & Sync Capacitor Android Platform
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Configure Android Permissions & Cleartext Traffic
+        run: |
+          python3 - << 'PY'
+          import os, shutil
+          manifest = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest, "r", encoding="utf-8") as f:
+              txt = f.read()
+          if 'android:usesCleartextTraffic' not in txt:
+              txt = txt.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+          for perm in [
+              'android.permission.INTERNET',
+              'android.permission.RECORD_AUDIO',
+              'android.permission.MODIFY_AUDIO_SETTINGS'
+          ]:
+              tag = f'<uses-permission android:name="{perm}" />'
+              if perm not in txt:
+                  txt = txt.replace('<application', f'    {tag}\n    <application', 1)
+          with open(manifest, "w", encoding="utf-8") as f:
+              f.write(txt)
+          icon_src = "build/icon.png"
+          if os.path.exists(icon_src):
+              for res_dir in ["mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi"]:
+                  dst_dir = os.path.join("android/app/src/main/res", res_dir)
+                  if os.path.isdir(dst_dir):
+                      for fname in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
+                          shutil.copyfile(icon_src, os.path.join(dst_dir, fname))
+          PY
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK Artifact
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk PixelBeamStudio-debug.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelBeamStudio-Android-APK
+          path: PixelBeamStudio-debug.apk
+          retention-days: 30
+
+  build-windows-installer:
+    name: Build Windows Setup Installer (.exe) & Portable
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Bundle Python AI Companion Backend with PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller pillow numpy
+          pyinstaller --onefile --noconsole --name pixelbeam_backend --distpath dist-backend backend/openpixel_ai_agent.py
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Node dependencies
+        run: npm install
+
+      - name: Build Windows NSIS Setup Installer & Portable EXE
+        run: npx electron-builder --win nsis portable --x64 --publish never
+
+      - name: Upload Windows Setup Installer & Portable EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelBeamStudio-Windows-Installer
+          path: |
+            dist-win/*.exe
+            !dist-win/*unpacked*
+          retention-days: 30
