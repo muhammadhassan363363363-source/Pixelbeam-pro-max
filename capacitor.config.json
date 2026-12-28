@@ -1,0 +1,14 @@
+{
+  "appId": "com.pixelbeam.studio",
+  "appName": "Pixel Beam Studio",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#070b14"
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "name": "pixel-beam-studio",
+  "version": "1.0.0",
+  "description": "Pixel Beam Studio \u2014 3D Pixel LED, Wiring CAD & Autonomous AI Suite",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis portable --x64 --publish never",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.pixelbeam.studio",
+    "productName": "Pixel Beam Studio",
+    "directories": {
+      "output": "dist-win",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "www/**/*",
+      "build/icon.png",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist-backend/pixelbeam_backend.exe",
+        "to": "backend/pixelbeam_backend.exe"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pixel Beam Studio",
+      "artifactName": "PixelBeamStudio-Setup-${version}-x64.${ext}"
+    },
+    "portable": {
+      "artifactName": "PixelBeamStudio-Portable-${version}-x64.${ext}"
+    }
+  }
+}
